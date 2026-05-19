@@ -141,6 +141,56 @@ for i in $(seq 0 $(( $(nproc) - 1 )) ); do \
 done
 ```
 
+Below is an example output on an old i9 desktop.
+
+```
+$ kubectl exec pod0 -- grep Cpus_allowed_list /proc/1/status
+Cpus_allowed_list:      2-3,12-13
+
+$ grep 1 /sys/devices/system/cpu/cpu*/cpuidle/state*/disable
+/sys/devices/system/cpu/cpu12/cpuidle/state3/disable:1
+/sys/devices/system/cpu/cpu13/cpuidle/state3/disable:1
+/sys/devices/system/cpu/cpu2/cpuidle/state3/disable:1
+/sys/devices/system/cpu/cpu3/cpuidle/state3/disable:1
+
+$ for i in $(seq 0 $(( $(nproc) - 1 )) ); do \
+    echo cpu$i $(grep . /sys/devices/system/cpu/cpu$i/cpufreq/scaling_{min,cur,max}_freq \
+    | sed -e "s/.*scaling_//g" -e "s/_freq//g"); \
+done
+cpu0 min:1200000 cur:1200174 max:3300000
+cpu1 min:1200000 cur:1200000 max:3300000
+cpu2 min:4300000 cur:4058773 max:4300000
+cpu3 min:4300000 cur:4098842 max:4300000
+cpu4 min:1200000 cur:1200366 max:3300000
+cpu5 min:1200000 cur:1299999 max:3300000
+cpu6 min:1200000 cur:1300013 max:3300000
+cpu7 min:1200000 cur:1200000 max:3300000
+cpu8 min:1200000 cur:1200003 max:3300000
+cpu9 min:1200000 cur:1200007 max:3300000
+cpu10 min:1200000 cur:1200130 max:3300000
+cpu11 min:1200000 cur:1199941 max:3300000
+cpu12 min:4300000 cur:4300000 max:4300000
+cpu13 min:4300000 cur:4300000 max:4300000
+cpu14 min:1200000 cur:1200000 max:3300000
+cpu15 min:1200000 cur:1200000 max:3300000
+cpu16 min:1200000 cur:1200000 max:3300000
+cpu17 min:1200000 cur:1200021 max:3300000
+cpu18 min:1200000 cur:1199667 max:3300000
+cpu19 min:1200000 cur:1200000 max:3300000
+```
+
+CPU pairs (2, 12), and (3, 13) are two hyperthreads of the same
+physical CPU cores. That is, full physical cores were given to the
+realtime container, isolating it from interference with other
+workloads running on a neighboring hyperthread. Other balloonType
+options to consider include `hideHyperthreads: true` (show only one
+hyperthread per core to the realtime container), and `minBalloons: 1;
+minCPUs: 4` (pre-allocate CPUs for the realtime workload).
+
+Refer to [Balloons
+documentation](https://containers.github.io/nri-plugins/stable/docs/resource-policy/policy/balloons.html)
+for more details.
+
 ## Cleanup and uninstall
 
 Delete the realtime pod.
